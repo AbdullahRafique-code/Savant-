@@ -1,0 +1,5 @@
+# Checkpoints verify the exact bytes of the tokenizer on Windows and Linux.
+model/tokenizer.json -text
+web/*.wasm binary
+web/*.js text eol=lf
+web/*.mjs text eol=lf

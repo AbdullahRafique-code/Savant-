@@ -1,0 +1,41 @@
+{
+  "precision": "torch.bfloat16",
+  "examples": 1364,
+  "response_targets": 31623,
+  "base": {
+    "step": 65919,
+    "sha256": "9b7ec166bb75635d4aae1dd136187ee3726987d16fc2d5acf2a62c9cb5b1f509",
+    "dev": {
+      "loss": 2.8227086495588654,
+      "perplexity": 16.822354880968497
+    },
+    "web": {
+      "targets": 23999999,
+      "loss": 3.5439381476640897,
+      "perplexity": 34.60292263320347
+    },
+    "wiki": {
+      "targets": 7999999,
+      "loss": 3.015356626919578,
+      "perplexity": 20.396363535968913
+    },
+    "papers": {
+      "targets": 7999999,
+      "loss": 2.133224766653096,
+      "perplexity": 8.442046593998306
+    },
+    "overall": {
+      "targets": 39999997,
+      "loss": 3.156079186705939,
+      "perplexity": 23.478360959407038
+    }
+  },
+  "sft": {
+    "step": 500,
+    "sha256": "44cf1297e29a0ca5d255e3dc9655e17bfa1fedf703eb0fbc70632dcc49c5a4ae",
+    "dev": {
+      "loss": 1.1888376587056888,
+      "perplexity": 3.2832627167825863
+    }
+  }
+}

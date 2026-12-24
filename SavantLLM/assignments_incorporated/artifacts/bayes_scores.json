@@ -1,0 +1,18 @@
+{
+  "train": 8400,
+  "test": 3600,
+  "samples": {
+    "computer_science": 3000,
+    "physics": 3000,
+    "mathematics": 3000,
+    "biology": 3000
+  },
+  "Bernoulli NB": {
+    "accuracy": 0.8727777777777778,
+    "macro_f1": 0.8735198324105036
+  },
+  "Multinomial NB": {
+    "accuracy": 0.9027777777777778,
+    "macro_f1": 0.9028626455296329
+  }
+}

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savant · Viva practice</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f3ed;color:#132e2a;font:17px/1.53 system-ui,sans-serif}main{max-width:870px;margin:0 auto;padding:32px 20px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:24px}header strong{letter-spacing:-1px;font-size:23px}header span,.small{font-size:.86rem;color:#49645a}
+article{background:white;padding:clamp(18px,5vw,44px);border:1px solid #ccd6cc;border-radius:18px;box-shadow:0 5px 18px #17322c08}
+nav{margin-bottom:14px}button,select{background:#fff;color:inherit;border:1px solid #b9c9c0;font:600 15px system-ui;border-radius:10px;padding:12px 16px;cursor:pointer}
+button:hover{background:#e8f3ef}button.green{background:#075f50;color:#fff;border-color:#075f50}button.green:hover{background:#004236}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d68e28;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+label,b{font-weight:650}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.8px;line-height:1.22;margin:22px 0 20px;text-wrap:balance}
+progress{width:100%;accent-color:#087e67;height:9px;margin:10px 0 0}#time{font-variant-numeric:tabular-nums;color:#97500b;font-weight:700}#unit{color:#075f50;font-weight:700}
+#answer{background:#edf7f1;border-radius:12px;padding:20px;margin:14px 0}#answer p{margin:6px 0 12px}code{font:14px Consolas,monospace;overflow-wrap:anywhere;color:#275d4f}
+[hidden]{display:none!important}details{margin-top:18px;padding:15px 18px;border-radius:12px;background:#e5e9df}
+summary{cursor:pointer;font-weight:650}.actions{display:flex;gap:10px;flex-wrap:wrap}footer{font-size:.85rem;color:#52675e;margin:20px 0}
+@media(max-width:530px){main{padding:15px 12px}article{padding:22px 17px}header{padding:4px 2px 14px}nav select{max-width:100%}button{padding:11px 13px}}
+</style></head>
+<body><main>
+<header><strong>Savant 100M</strong><span>Machine learning · Oral exam practice</span></header>
+<nav><select aria-label="Practice topic" id="topic"><option value="short">Ten essentials</option><option value="all">All questions</option></select>
+<div class="actions"><button id="mix">Shuffle</button><button id="reset">Restart</button></div></nav>
+<article>
+<div class="line"><span id="unit"></span><span id="pos" class="small"></span></div>
+<progress id="bar" value="0" max="10" aria-label="Questions answered"></progress>
+<h1 id="q" tabindex="-1" aria-live="polite"></h1>
+<div id="attempt"><p class="small">Answer aloud in your own words. Give one example or point to the code.</p>
+<div class="line"><button id="show" class="green">Reveal answer</button><span id="time"></span></div></div>
+<div id="solution" hidden>
+<div id="answer"><b>What to say</b><p id="say"></p><b>Examiner follow-up</b><p id="probe"></p><code id="source"></code></div>
+<div class="actions"><button id="pass" class="green">I could explain it</button><button id="miss">Practise again</button></div>
+</div>
+<div id="finish" hidden><p id="summary"></p><button class="green" id="retry">Retry missed questions</button></div>
+</article>
+<details><summary>30-second project introduction</summary>
+<p>We built Savant to help readers find answers in research papers. Starting from BAAT’s decoder design, we trained an English tokenizer and a language model with about 100 million parameters. We then fine-tuned it on questions paired with evidence. Given a paper, we retrieve relevant passages and display them alongside the model’s answer so the reader can check its claims.</p></details>
+<details><summary>Two-minute demonstration</summary>
+<ol><li>Open the first paper. With the model unloaded, ask “Who is the author?” and show the cached byline.</li>
+<li>Ask “What NER models were evaluated?” and open S1. Read the evidence first.</li>
+<li>Load the paper model, enable the draft and ask again. Check the model names against S1. In one rehearsal the model replaced Stanford NER with WiNER.</li>
+<li>Show the retrieval results in Model lab. Open Logic gates and flip one XOR input. Explain why the output changes.</li>
+<li>Unload the decoder. Search the paper again to show that retrieval works independently.</li></ol></details>
+<footer>Space reveals the answer. Press 1 to mark it clear or 2 to revisit it. The timer counts down from 30 seconds and never advances automatically. Your score stays in this tab.</footer>
+</main><script>
+const cards = [
+['Overview','What did you train from scratch?','We trained a byte-level BPE tokenizer and a GPT-2-style decoder on English text. BAAT gave us the architecture. The weights learned during Savant pretraining were new.','Did you train MiniLM too? No. We use a frozen pretrained encoder for semantic search.','model/modelARC.py · model/train_tokenizer.py'],
+['Architecture','How does Savant predict the next token?','Add a learned position vector to each token embedding. Pass the sequence through 11 blocks, each with causal attention, a feed-forward network and residual connections. Final normalization and a shared output matrix give 26,624 logits per position.','Why causal? Predicting the next token must use only information available up to the current position.','model/modelARC.py · model/TransformerBlock.py'],
+['Training','How many tokens did the model actually train on?','The corpus had 2.2 billion tokens in a 60/20/20 mix of FineWeb, Wikipedia and papers. We reserved 40 million for validation. The three training files contribute 2,159,999,997 next-token targets.','Why subtract three? A file with N tokens supplies N−1 adjacent input and target pairs. We do not join the three files at their boundaries.','model/dataloaders.py · model/weights/savant_base/manifest.json'],
+['Training','How is instruction tuning different from pretraining?','Pretraining learns next-token prediction across documents. During instruction tuning we provide the question, passages and correct response. We mask the prompt and padding with −100 and score the response and end-of-turn token.','If the first answer token is at index s, which logit predicts it? The logit at s−1.','model/dataloaders.py · InstructionDataset.batch'],
+['Retrieval','Why did you add a retriever when BAAT could already generate text?','A paper can exceed 2,048 tokens. The retriever ranks overlapping passages and puts up to three relevant ones into the model prompt. Opening a PDF leaves the weights unchanged.','Does RAG retrain the model? No. It supplies context at inference time.','rag/retriever.py · rag/assistant.py'],
+['Retrieval','Who produced the evidence answer on screen?','The default extractive answer copies sentences from retrieved passages. Citation S1 points to the first displayed source. A separate draft is generated token by token by Savant.','What if quote selection is enabled? Savant scores candidate quotes by mean token log probability. It can choose an irrelevant sentence.','rag/assistant.py · model/generator.py'],
+['Results','What improved when you added MiniLM?','On the same 80 eligible questions, lexical retrieval found a matching evidence span among the first three passages 39 times. With MiniLM it did so 49 times. That is a gain of 12.5 percentage points.','Is 49/80 the model’s answer accuracy? No. The decoder abstained or gave no text on 19 of these 49 retrieval hits.','evaluation/results · retrieval comparison'],
+['Results','How do you know paper fine-tuning helped?','For the same 31,623 held-out response targets, cross-entropy fell from 2.823 to 1.189. The comparison uses correct earlier answer tokens, a method called teacher forcing.','Can you claim that live answers have the same quality? No. In generation, an early mistake changes later predictions. The development set also includes the selection sample.','evaluation/results/loss_savant.json'],
+['Assignments','Where are the course assignments in this project?','The entropy tree, linear SVM and two Naive Bayes pipelines classify the paper’s topic. Separate 4–10–1 neural networks demonstrate logic gates. The Transformer handles language generation.','Does 100% gate accuracy show generalization? We fitted all 16 inputs for each gate, so it measures fit to those examples.','assignments_incorporated/assignments.py'],
+['Chat','How do you protect paper QA during general chat tuning?','Both tasks start from the same pretrained weights. The paper branch uses QASPER. We train the chat branch with conversational turns and save its own checkpoint. The paper file is kept out of the training bundle.','Does a lower chat loss guarantee better paper answers? No. They are separate tasks and should be evaluated separately.','model/pre_training.py · model/chat_format.py'],
+['Architecture','Explain the parameter count without memorizing the total.','For width d, count token and position embeddings, then 11 copies of the block, then the final LayerNorm. The formula is (26,624 + 2,048) × 768 + 11 × (12 × 768² + 10 × 768) + 2 × 768 = 99,962,880.','Why only one vocabulary matrix? The input embeddings and output layer share the same parameter.','model/modelARC.py · self.out.weight'],
+['Architecture','Why 12 heads and 11 blocks?','Depth is the number of sequential blocks. Within each block 12 heads attend in parallel. Each head has 768 ÷ 12 = 64 features.','What does a head calculate? It uses softmax over the masked query–key dot products divided by √64, then takes a weighted sum of values.','model/MultiAttentionHead.py'],
+['Architecture','What do normalization and residual connections do?','LayerNorm normalizes a token’s feature values before each sublayer. Residual addition preserves a path for the input and gives gradients a direct route back through the block.','How wide is the feed-forward network? It expands 768 features to 3,072, uses GELU, then projects back to 768.','model/TransformerBlock.py · model/T_Block_Utils.py'],
+['Architecture','Why keep the GPT-2 design?','We already understood and could test BAAT’s pre-normalized decoder. Learned positions and GELU kept the implementation familiar. A Llama-style comparison could test rotary positions, RMSNorm and a gated feed-forward layer.','Which design is better here? We have no controlled comparison at the same token and compute budget.','model/modelARC.py · model/T_Block_Utils.py'],
+['Architecture','Why train a byte-level BPE tokenizer?','We learn frequent merges on our training text, including technical vocabulary. Starting from bytes lets the tokenizer represent unfamiliar words as smaller units.','Would a different tokenizer work with these weights? Token IDs index learned embeddings. Reassigning IDs changes their meaning. We check the tokenizer checksum.','model/train_tokenizer.py · model/generator.py'],
+['Training','What is the size of one pretraining update?','Eight examples per microbatch times 2,048 positions times two accumulation steps gives 32,768 positions. We normalize by the number of real targets across the microbatches.','Why accumulate? Smaller forward and backward passes reduce peak memory. Padding contributes no targets.','model/pre_training.py · model/dataloaders.py'],
+['Training','What happens if training disconnects?','A full resume needs the model, optimizer moments, scaler, random states and next step. The intact early export had weights at step 4,500. We used fresh Adam moments with a short warmup to continue from there.','Was the recovered run mathematically identical? No. The damaged optimizer snapshot prevented an exact continuation.','model/pre_training.py · model/weights/savant_base/continuation.json'],
+['Training','Why select paper instruction update 500 when training ran to 522?','We trained for two epochs on 2,081 filtered QASPER examples. The sampled validation loss at update 500 was 1.0835, slightly lower than 1.0844 at 522. We kept the selected checkpoint.','Is that a large difference? No. It is a small difference on 48 sampled examples. The broader evaluation used 1,364 examples.','model/weights/savant_sft/metrics.jsonl'],
+['Training','What does AdamW change during training?','It maintains running averages of gradients and squared gradients to scale updates per parameter. Weight decay is applied separately to the weight matrices. We clip gradient norm to 1.0.','What learning rates did you choose? The peak was 0.0005 for pretraining and 0.00003 for paper tuning, with warmup and cosine decay.','model/pre_training.py · get_lr'],
+['Retrieval','How does search combine exact words and meaning?','BM25 scores informative matching terms. TF-IDF cosine compares word and phrase vectors. We combine normalized scores with weights 0.6 and 0.4. With MiniLM available, semantic and combined lexical scores get equal weight.','Why keep lexical search? Rare model names and technical terms can match exactly even when a semantic vector is less useful.','rag/retriever.py'],
+['Retrieval','Why can the author answer appear with the language model unloaded?','The question is recognized as a request for metadata. For the samples we store the byline in a record. For a PDF we look for metadata and labelled first-page text.','What if the field is missing? Report it as unavailable. The model should not guess an author from the references.','rag/metadata.py · rag/assistant.py'],
+['Retrieval','Can a model hallucinate even with the correct passage?','Yes. In a rehearsal the retrieved passage said Stanford NER. The draft said WiNER. Retrieval succeeded but the generated claim was wrong.','Is a valid S1 tag enough? An in-range citation identifies a passage. A person still needs to check that it supports the claim.','Paper Assistant · first sample · What NER models were evaluated?'],
+['Results','What does perplexity 23.48 mean?','The mean pretraining cross-entropy on held-out targets was about 3.156 nats. Exponentiating this gives perplexity, a measure of uncertainty about the next token. Lower is better on comparable data.','Is this a percentage of correct predictions? No. It uses the probability assigned to each actual next token.','evaluation/results/loss_savant.json'],
+['Results','How was generated text evaluated?','We compared words in each draft with the best matching reference. F1 is the harmonic mean of precision and recall. The selected model averaged 0.203 over 80 questions. The early version averaged 0.115.','What might inflate that result? Short yes/no responses produced all ten perfect matches. Word overlap cannot establish factual correctness.','evaluation/results · answer evaluation'],
+['Assignments','How do the two Naive Bayes models differ?','Bernoulli uses word presence or absence. Multinomial uses word counts. Both assume features are conditionally independent given the topic.','What were the test results? On 3,600 held-out examples the scores were 87.28% for Bernoulli and 90.28% for Multinomial.','assignments_incorporated/artifacts/bayes_scores.json'],
+['Assignments','What does the decision tree optimize?','Entropy measures uncertainty in the topic labels. A split is useful when the weighted child entropies are lower than the parent entropy. That reduction is information gain.','Is it textbook ID3? It is a scikit-learn entropy tree used as an ID3-style exercise.','assignments_incorporated/assignments.py'],
+['Assignments','What is the SVM looking for?','A linear SVM learns a separating hyperplane in a space of text features. The objective trades margin width against classification errors. Samples near or inside the margin constrain the boundary.','Is the SVM generating the answer? No. It predicts a topic from the paper text.','assignments_incorporated/assignments.py'],
+['Assignments','Why does XOR need a hidden layer in the assignment?','A single linear boundary cannot separate the alternating XOR labels. Nonlinear hidden units let the network combine several regions. Four binary inputs produce 16 combinations.','What happens when exactly one input flips? The parity changes, so XOR changes.','Logic gates · XOR'],
+['Chat','What is the difference between the chat and paper prompts?','The chat branch sees recent user and assistant turns. The research model receives instructions, numbered evidence passages and the question. Chat mode skips the paper retriever.','Does the model update while we chat? No. Prior turns are included in the next prompt. Training would require gradients and an optimizer step.','model/chat_format.py · model/instruction_finetuning.py'],
+['Chat','How can you speed up generation and free memory afterward?','Cache previous keys and values so each new step only processes the next token. The web app keeps inference in a separate worker. Unload closes that process and releases its model memory.','Does the cache remember previous conversations? No. A fresh question starts a new cache. Conversation history is rebuilt in the prompt.','model/generator.py · model/model_session.py']
+]
+const el = (id) => document.getElementById(id)
+for (const topic of new Set(cards.map(c=>c[0]))) el('topic').add(new Option(topic,topic))
+let deck, missed, index, start, revealed
+function begin(list){
+  deck=list.slice()
+  index=0
+  missed=[]
+  draw()
+}
+function reset(shuffle=false){
+  const t=el('topic').value
+  const list=t==='short'?cards.slice(0,10):cards.filter(c=>t==='all'||c[0]===t)
+  if(shuffle)for(let i=list.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    const a=list[i]
+    list[i]=list[j]
+    list[j]=a
+  }
+  begin(list)
+}
+function tick(){
+  if(revealed||index>=deck.length)return
+  const left=30-Math.floor((Date.now()-start)/1000)
+  el('time').textContent=left>0?left+' s remaining':'Time to check your answer'
+}
+function draw(){
+  revealed=false
+  const done=index===deck.length
+  el('bar').max=deck.length
+  el('bar').value=index
+  el('pos').textContent=done?'Complete':(index+1)+' / '+deck.length
+  el('finish').hidden=!done
+  el('solution').hidden=true
+  el('attempt').hidden=done
+  if(done){
+    el('unit').textContent='Round complete'
+    el('q').textContent=(index-missed.length)+' of '+index+' explained'
+    el('summary').textContent=missed.length?'Revisit '+missed.length+' before the demo.':'Try the demonstration next. Point to the relevant code as you explain each step.'
+    el('retry').hidden=!missed.length
+  }else{
+    const [topic,q,say,probe,source]=deck[index]
+    for(const [key,value] of Object.entries({unit:topic,q,say,probe,source}))el(key).textContent=value
+    start=Date.now()
+    tick()
+  }
+}
+function reveal(){
+  if(index>=deck.length)return
+  revealed=true
+  el('attempt').hidden=true
+  el('solution').hidden=false
+}
+function score(clear){
+  if(!revealed||index>=deck.length)return
+  if(!clear)missed.push(deck[index])
+  index++
+  draw()
+  el('q').focus({preventScroll:true})
+  window.scrollTo(0,0)
+}
+el('show').onclick=reveal
+el('pass').onclick=()=>score(true)
+el('miss').onclick=()=>score(false)
+el('topic').onchange=()=>reset()
+el('reset').onclick=()=>reset()
+el('mix').onclick=()=>reset(true)
+el('retry').onclick=()=>begin(missed)
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||['SELECT','SUMMARY'].includes(e.target.tagName))return
+  if(e.key===' '&&!revealed&&index<deck.length){e.preventDefault();reveal()}
+  if(e.key==='1'||e.key==='2')score(e.key==='1')
+})
+reset()
+setInterval(tick,500)
+</script></body></html>
